@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MisCuentas — Controlá tus vencimientos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07070f;
+      --surface: #10101a;
+      --surface2: #16162a;
+      --border: #1e1e35;
+      --accent: #7c6aff;
+      --accent2: #47ffb2;
+      --warn: #ffb547;
+      --danger: #ff4d6a;
+      --text: #f0f0ff;
+      --muted: #6b6b8a;
+      --card-bg: rgba(255,255,255,0.03);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    /* ── GLOW ORBS ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.12;
+    }
+    .orb-1 { width: 600px; height: 600px; background: var(--accent); top: -200px; right: -200px; }
+    .orb-2 { width: 400px; height: 400px; background: var(--accent2); bottom: 10%; left: -150px; }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 40px;
+      background: rgba(7,7,15,0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.3rem; }
+    .nav-logo span { color: var(--accent); }
+    .nav-cta {
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 24px;
+      border-radius: 100px;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.9rem;
+      transition: opacity 0.2s;
+    }
+    .nav-cta:hover { opacity: 0.85; }
+
+    /* ── SECTIONS ── */
+    section { position: relative; z-index: 1; }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 120px 20px 80px;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(124,106,255,0.12);
+      border: 1px solid rgba(124,106,255,0.3);
+      border-radius: 100px;
+      padding: 8px 18px;
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 500;
+      margin-bottom: 32px;
+      animation: fadeUp 0.6s ease both;
+    }
+    .hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.8rem, 8vw, 6rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      margin-bottom: 24px;
+      animation: fadeUp 0.6s 0.1s ease both;
+    }
+    .hero h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+    .hero p {
+      font-size: clamp(1rem, 2.5vw, 1.25rem);
+      color: var(--muted);
+      max-width: 560px;
+      margin-bottom: 48px;
+      font-weight: 300;
+      animation: fadeUp 0.6s 0.2s ease both;
+    }
+    .hero-btns {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeUp 0.6s 0.3s ease both;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--accent);
+      color: #fff;
+      padding: 16px 32px;
+      border-radius: 14px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 1rem;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 40px rgba(124,106,255,0.3);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 60px rgba(124,106,255,0.5); }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      color: var(--text);
+      padding: 16px 32px;
+      border-radius: 14px;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .btn-secondary:hover { border-color: var(--accent); background: rgba(124,106,255,0.06); }
+
+    /* ── PHONE MOCKUP ── */
+    .mockup-wrap {
+      margin-top: 80px;
+      position: relative;
+      animation: fadeUp 0.8s 0.4s ease both;
+    }
+    .phone {
+      width: 280px;
+      height: 560px;
+      background: var(--surface);
+      border-radius: 44px;
+      border: 2px solid var(--border);
+      padding: 20px 16px;
+      position: relative;
+      margin: 0 auto;
+      box-shadow: 0 40px 120px rgba(0,0,0,0.6), 0 0 60px rgba(124,106,255,0.1);
+    }
+    .phone::before {
+      content: '';
+      position: absolute;
+      top: 14px; left: 50%; transform: translateX(-50%);
+      width: 80px; height: 6px;
+      background: var(--border);
+      border-radius: 10px;
+    }
+    .phone-screen { height: 100%; display: flex; flex-direction: column; gap: 10px; padding-top: 20px; }
+    .phone-header { display: flex; justify-content: space-between; align-items: center; }
+    .phone-title { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; }
+    .phone-title span { color: var(--accent); }
+    .phone-summary {
+      background: linear-gradient(135deg, #1e1b4b, #16162a);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid rgba(124,106,255,0.2);
+    }
+    .phone-summary-label { color: var(--muted); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+    .phone-summary-amount { color: var(--accent2); font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.4rem; }
+    .phone-stats { display: flex; gap: 6px; margin-top: 8px; }
+    .phone-stat { flex: 1; background: rgba(255,255,255,0.05); border-radius: 8px; padding: 6px; text-align: center; }
+    .phone-stat-n { font-weight: 800; font-size: 0.9rem; }
+    .phone-stat-l { color: var(--muted); font-size: 0.5rem; }
+    .phone-card {
+      background: var(--surface2);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-left: 3px solid var(--accent2);
+    }
+    .phone-card-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .phone-card-info { flex: 1; }
+    .phone-card-name { font-size: 0.7rem; font-weight: 700; }
+    .phone-card-date { color: var(--muted); font-size: 0.55rem; }
+    .phone-card-amount { font-size: 0.65rem; font-weight: 700; color: var(--text); }
+    .phone-card-days { font-size: 0.55rem; color: var(--warn); }
+
+    /* ── STATS STRIP ── */
+    .stats-strip {
+      display: flex;
+      justify-content: center;
+      gap: 0;
+      padding: 0 20px 80px;
+      flex-wrap: wrap;
+    }
+    .stat-item {
+      flex: 1;
+      min-width: 160px;
+      max-width: 240px;
+      padding: 40px 24px;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-num { font-family: 'Syne', sans-serif; font-size: 2.8rem; font-weight: 800; color: var(--accent); }
+    .stat-desc { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+
+    /* ── FEATURES ── */
+    .features { padding: 80px 20px; max-width: 1100px; margin: 0 auto; }
+    .section-label { color: var(--accent); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 16px; }
+    .section-title { font-family: 'Syne', sans-serif; font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 800; margin-bottom: 60px; line-height: 1.15; }
+    .section-title span { color: var(--accent); }
+
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .feature-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      transition: border-color 0.3s, transform 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top left, rgba(124,106,255,0.06), transparent 60%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .feature-card:hover { border-color: rgba(124,106,255,0.4); transform: translateY(-4px); }
+    .feature-card:hover::before { opacity: 1; }
+    .feature-icon { font-size: 2rem; margin-bottom: 16px; }
+    .feature-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.1rem; margin-bottom: 10px; }
+    .feature-desc { color: var(--muted); font-size: 0.9rem; line-height: 1.65; font-weight: 300; }
+
+    /* ── HOW IT WORKS ── */
+    .how { padding: 80px 20px; max-width: 800px; margin: 0 auto; text-align: center; }
+    .steps { display: flex; flex-direction: column; gap: 0; margin-top: 48px; text-align: left; }
+    .step {
+      display: flex;
+      gap: 24px;
+      position: relative;
+      padding-bottom: 40px;
+    }
+    .step:last-child { padding-bottom: 0; }
+    .step-line {
+      position: absolute;
+      left: 19px;
+      top: 44px;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--accent), transparent);
+    }
+    .step:last-child .step-line { display: none; }
+    .step-num {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+    }
+    .step-content { padding-top: 8px; }
+    .step-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.1rem; margin-bottom: 6px; }
+    .step-desc { color: var(--muted); font-size: 0.9rem; font-weight: 300; }
+
+    /* ── SERVICES ── */
+    .services { padding: 80px 20px; max-width: 1100px; margin: 0 auto; }
+    .services-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
+    .service-chip {
+      padding: 10px 18px;
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: var(--card-bg);
+      transition: all 0.2s;
+    }
+    .service-chip:hover { border-color: var(--accent); color: var(--text); background: rgba(124,106,255,0.08); }
+    .service-chip.highlight { border-color: rgba(71,255,178,0.3); color: var(--accent2); background: rgba(71,255,178,0.05); }
+
+    /* ── PRIVACY ── */
+    .privacy { padding: 80px 20px; max-width: 800px; margin: 0 auto; }
+    .privacy-box {
+      background: rgba(71,255,178,0.05);
+      border: 1px solid rgba(71,255,178,0.2);
+      border-radius: 24px;
+      padding: 40px;
+    }
+    .privacy-box h2 { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800; margin-bottom: 24px; color: var(--accent2); }
+    .privacy-box p { color: var(--muted); font-size: 0.95rem; margin-bottom: 16px; font-weight: 300; line-height: 1.7; }
+    .privacy-box strong { color: var(--text); }
+
+    /* ── POLICY ── */
+    .policy { padding: 80px 20px; max-width: 800px; margin: 0 auto; }
+    .policy h2 { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; margin-bottom: 40px; }
+    .policy h3 { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; margin: 28px 0 10px; color: var(--accent); }
+    .policy p { color: var(--muted); font-size: 0.95rem; font-weight: 300; line-height: 1.7; margin-bottom: 12px; }
+    .policy-divider { height: 1px; background: var(--border); margin: 60px 0; }
+
+    /* ── CTA ── */
+    .cta-section {
+      padding: 100px 20px;
+      text-align: center;
+      position: relative;
+    }
+    .cta-section::before {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 600px;
+      height: 300px;
+      background: radial-gradient(ellipse, rgba(124,106,255,0.15), transparent 70%);
+      pointer-events: none;
+    }
+    .cta-section h2 { font-family: 'Syne', sans-serif; font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 800; margin-bottom: 20px; position: relative; }
+    .cta-section p { color: var(--muted); max-width: 480px; margin: 0 auto 40px; font-weight: 300; position: relative; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      position: relative;
+      z-index: 1;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .reveal { opacity: 0; transform: translateY(30px); transition: opacity 0.7s ease, transform 0.7s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      nav { padding: 16px 20px; }
+      .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
+      .stat-item:last-child { border-bottom: none; }
+      .phone { width: 240px; height: 480px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Mis<span>Cuentas</span></div>
+  <a href="https://play.google.com/store" class="nav-cta">Descargar gratis</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">✨ Disponible en Android</div>
+  <h1>Nunca más<br>una factura <em>vencida</em></h1>
+  <p>MisCuentas centraliza todos tus servicios, importa facturas desde Gmail y te avisa antes de que venza cada pago.</p>
+  <div class="hero-btns">
+    <a href="https://play.google.com/store" class="btn-primary">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5v-17c0-.83 1.01-1.3 1.7-.75l14 8.5c.6.36.6 1.14 0 1.5l-14 8.5c-.69.55-1.7.08-1.7-.75z"/></svg>
+      Descargar en Play Store
+    </a>
+    <a href="#funciones" class="btn-secondary">Ver funciones →</a>
+  </div>
+
+  <!-- Phone Mockup -->
+  <div class="mockup-wrap">
+    <div class="phone">
+      <div class="phone-screen">
+        <div class="phone-header">
+          <div class="phone-title">Mis<span>Cuentas</span></div>
+          <div style="font-size:0.6rem; color:var(--muted)">Hola, Pablo 👋</div>
+        </div>
+        <div class="phone-summary">
+          <div class="phone-summary-label">Gasto mensual estimado</div>
+          <div class="phone-summary-amount">$142.870</div>
+          <div class="phone-stats">
+            <div class="phone-stat"><div class="phone-stat-n" style="color:#ff4d6a">2</div><div class="phone-stat-l">Urgentes</div></div>
+            <div class="phone-stat"><div class="phone-stat-n" style="color:#ffb547">3</div><div class="phone-stat-l">Próximos</div></div>
+            <div class="phone-stat"><div class="phone-stat-n" style="color:#47ffb2">7</div><div class="phone-stat-l">Total</div></div>
+          </div>
+        </div>
+        <div class="phone-card" style="border-left-color:#ff4d6a">
+          <div class="phone-card-icon" style="background:rgba(59,130,246,0.2)">🏠</div>
+          <div class="phone-card-info">
+            <div class="phone-card-name">Luz EPEC</div>
+            <div class="phone-card-date">Vence: 11/03/26</div>
+          </div>
+          <div>
+            <div class="phone-card-amount">ARS 66.970</div>
+            <div class="phone-card-days" style="color:#ff4d6a">2 días</div>
+          </div>
+        </div>
+        <div class="phone-card" style="border-left-color:#ffb547">
+          <div class="phone-card-icon" style="background:rgba(236,72,153,0.2)">💳</div>
+          <div class="phone-card-info">
+            <div class="phone-card-name">Naranja X</div>
+            <div class="phone-card-date">Vence: 10/03/26</div>
+          </div>
+          <div>
+            <div class="phone-card-amount">ARS 613.447</div>
+            <div class="phone-card-days">4 días</div>
+          </div>
+        </div>
+        <div class="phone-card" style="border-left-color:#47ffb2">
+          <div class="phone-card-icon" style="background:rgba(168,85,247,0.2)">🎬</div>
+          <div class="phone-card-info">
+            <div class="phone-card-name">Netflix</div>
+            <div class="phone-card-date">Vence: 07/05/26</div>
+          </div>
+          <div>
+            <div class="phone-card-amount">USD 15,99</div>
+            <div class="phone-card-days" style="color:#47ffb2">63 días</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats-strip reveal">
+  <div class="stat-item">
+    <div class="stat-num">100%</div>
+    <div class="stat-desc">Gratis para siempre</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">30+</div>
+    <div class="stat-desc">Servicios detectados automáticamente</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">0</div>
+    <div class="stat-desc">Facturas vencidas sin avisar</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="features reveal" id="funciones">
+  <p class="section-label">Funciones</p>
+  <h2 class="section-title">Todo lo que necesitás<br><span>en un solo lugar</span></h2>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">📧</div>
+      <div class="feature-name">Importación desde Gmail</div>
+      <div class="feature-desc">Conectá tu Gmail y la app detecta automáticamente tus facturas de EPEC, Naranja X, Personal, bancos y más. Sin cargar nada a mano.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔔</div>
+      <div class="feature-name">Notificaciones configurables</div>
+      <div class="feature-desc">Elegís cuántos días antes querés el aviso, a qué hora, y para qué servicios. Total control sobre tus recordatorios.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">✅</div>
+      <div class="feature-name">Swipe para pagar</div>
+      <div class="feature-desc">Deslizá la tarjeta hacia la derecha y listo. La app registra el pago y actualiza automáticamente la fecha al próximo mes.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📊</div>
+      <div class="feature-name">Estadísticas y gráficos</div>
+      <div class="feature-desc">Visualizá cuánto gastás por mes, en qué categorías y compará con meses anteriores. Historial completo de pagos.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">💰</div>
+      <div class="feature-name">Multi-moneda</div>
+      <div class="feature-desc">Manejá servicios en ARS, USD, EUR y más. Totales separados por moneda para tener claridad real de tus gastos.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔄</div>
+      <div class="feature-name">Montos automáticos</div>
+      <div class="feature-desc">Cuando llega la nueva factura al mail, la app actualiza el monto automáticamente. Siempre tenés el valor real del mes.</div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how reveal">
+  <p class="section-label">Cómo funciona</p>
+  <h2 class="section-title">En <span>3 pasos</span><br>estás listo</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="step-line"></div>
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <div class="step-title">Conectá tu Gmail</div>
+        <div class="step-desc">Autorizá el acceso de solo lectura. Podés conectar múltiples cuentas. MisCuentas escanea tus correos de facturas automáticamente.</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-line"></div>
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <div class="step-title">Importá tus servicios</div>
+        <div class="step-desc">La app detecta EPEC, Naranja X, Personal, bancos y más. Seleccionás cuáles importar y quedan cargados con monto y fecha de vencimiento.</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-line"></div>
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <div class="step-title">Recibí los avisos y pagá</div>
+        <div class="step-desc">Te notificamos con anticipación. Cuando pagás, deslizás la tarjeta y listo. El próximo mes se actualiza solo cuando llega la nueva factura.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section class="services reveal">
+  <p class="section-label">Compatibilidad</p>
+  <h2 class="section-title">Servicios <span>detectados</span><br>automáticamente</h2>
+  <div class="services-grid">
+    <span class="service-chip highlight">⚡ Luz EPEC</span>
+    <span class="service-chip highlight">📱 Personal</span>
+    <span class="service-chip highlight">💳 Naranja X</span>
+    <span class="service-chip highlight">🏦 Banco de La Pampa</span>
+    <span class="service-chip">Banco Galicia</span>
+    <span class="service-chip">Banco Macro</span>
+    <span class="service-chip">Santander</span>
+    <span class="service-chip">BBVA</span>
+    <span class="service-chip">Banco Nación</span>
+    <span class="service-chip">Banco Provincia</span>
+    <span class="service-chip">Claro</span>
+    <span class="service-chip">Movistar</span>
+    <span class="service-chip">Cablevision</span>
+    <span class="service-chip">Fibertel</span>
+    <span class="service-chip">Telecentro</span>
+    <span class="service-chip">Metrogas</span>
+    <span class="service-chip">AySA</span>
+    <span class="service-chip">Netflix</span>
+    <span class="service-chip">Spotify</span>
+    <span class="service-chip">Disney+</span>
+    <span class="service-chip">Amazon</span>
+    <span class="service-chip">Apple</span>
+    <span class="service-chip">Microsoft</span>
+    <span class="service-chip">YouTube Premium</span>
+    <span class="service-chip">Max</span>
+    <span class="service-chip">Paramount+</span>
+    <span class="service-chip">+ cualquier servicio nuevo</span>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section class="privacy reveal">
+  <div class="privacy-box">
+    <h2>🔒 Tu privacidad, primero</h2>
+    <p>MisCuentas solo accede a correos relacionados con <strong>facturas y pagos</strong>. Nunca leemos correos personales, nunca vendemos tu información.</p>
+    <p>Tus datos se guardan en <strong>Firebase de Google</strong> con encriptación estándar y solo son accesibles por vos. Podés eliminar todo en cualquier momento desde la app.</p>
+    <p>El acceso a Gmail es de <strong>solo lectura</strong> — MisCuentas no puede enviar ni modificar ningún correo.</p>
+  </div>
+</section>
+
+<!-- PRIVACY POLICY -->
+<section class="policy reveal" id="privacidad">
+  <div class="policy-divider"></div>
+  <h2>Política de Privacidad</h2>
+  <p><em>Última actualización: marzo 2026</em></p>
+
+  <h3>1. Información que recopilamos</h3>
+  <p>MisCuentas accede a tu cuenta de Gmail únicamente para buscar correos de facturas y servicios. Solo procesamos correos relacionados con pagos y vencimientos. No leemos, almacenamos ni procesamos correos personales.</p>
+
+  <h3>2. Cómo usamos la información</h3>
+  <p>Los datos extraídos (montos, fechas de vencimiento, nombres de servicios) se almacenan en tu cuenta personal de Firebase y solo son accesibles por vos. No usamos estos datos para publicidad ni análisis.</p>
+
+  <h3>3. Compartir información con terceros</h3>
+  <p>No vendemos, alquilamos ni compartimos tu información personal con terceros bajo ninguna circunstancia.</p>
+
+  <h3>4. Seguridad de los datos</h3>
+  <p>Usamos Firebase de Google para almacenar tus datos de forma segura con encriptación estándar TLS. El acceso a Gmail utiliza OAuth 2.0, el estándar de seguridad de la industria.</p>
+
+  <h3>5. Tus derechos</h3>
+  <p>Podés eliminar tu cuenta y todos tus datos en cualquier momento desde la configuración de la app. También podés revocar el acceso a Gmail desde tu cuenta de Google en cualquier momento.</p>
+
+  <h3>6. Anuncios</h3>
+  <p>MisCuentas muestra anuncios de Google AdMob para sostenerse como servicio gratuito. Los anuncios se muestran de forma no intrusiva y no están basados en el contenido de tus correos.</p>
+
+  <h3>7. Contacto</h3>
+  <p>Si tenés preguntas sobre esta política de privacidad, contactanos en: <a href="mailto:pabloportac@gmail.com" style="color:var(--accent)">pabloportac@gmail.com</a></p>
+</section>
+
+<!-- CTA -->
+<section class="cta-section reveal">
+  <h2>¿Listo para no olvidar<br>ningún pago?</h2>
+  <p>Descargá MisCuentas gratis y tené todos tus vencimientos bajo control.</p>
+  <a href="https://play.google.com/store" class="btn-primary">
+    Descargar gratis en Play Store
+  </a>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div style="margin-bottom:16px">
+    <strong style="font-family:'Syne',sans-serif; font-size:1.1rem">Mis<span style="color:var(--accent)">Cuentas</span></strong>
+  </div>
+  <p>Desarrollado por Pablo Porta · <a href="#privacidad">Política de Privacidad</a></p>
+  <p style="margin-top:8px; font-size:0.8rem">© 2026 MisCuentas. Todos los derechos reservados.</p>
+</footer>
+
+<script>
+  // Reveal on scroll
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
